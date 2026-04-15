@@ -2,16 +2,14 @@ const video = document.getElementById("video");
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
 
+// Set sizes properly
+video.style.width = "100vw";
+video.style.height = "100vh";
+
 canvas.width = window.innerWidth;
 canvas.height = window.innerHeight;
 
-// Start camera
-navigator.mediaDevices.getUserMedia({ video: true })
-  .then(stream => {
-    video.srcObject = stream;
-  });
-
-// MediaPipe setup
+// MediaPipe Hands
 const hands = new Hands({
   locateFile: file =>
     `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
@@ -19,6 +17,7 @@ const hands = new Hands({
 
 hands.setOptions({
   maxNumHands: 2,
+  modelComplexity: 1,
   minDetectionConfidence: 0.7,
   minTrackingConfidence: 0.7
 });
@@ -26,17 +25,9 @@ hands.setOptions({
 // Distance function
 function getDistance(p1, p2) {
   return Math.sqrt(
-    Math.pow(p2.x - p1.x, 2) +
-    Math.pow(p2.y - p1.y, 2)
+    (p2.x - p1.x) ** 2 +
+    (p2.y - p1.y) ** 2
   );
-}
-
-// Smooth value (important for stability)
-let prevSize = 0;
-function smoothSize(newSize) {
-  let smooth = prevSize * 0.7 + newSize * 0.3;
-  prevSize = smooth;
-  return smooth;
 }
 
 // Draw Rasengan
@@ -55,7 +46,7 @@ function drawChidori(x, y, size) {
   ctx.beginPath();
   ctx.moveTo(x, y);
 
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 6; i++) {
     ctx.lineTo(
       x + (Math.random() - 0.5) * size,
       y + (Math.random() - 0.5) * size
@@ -69,9 +60,12 @@ function drawChidori(x, y, size) {
   ctx.stroke();
 }
 
-// Process results
+// Results
 hands.onResults(results => {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Draw video on canvas (IMPORTANT FIX)
+  ctx.drawImage(results.image, 0, 0, canvas.width, canvas.height);
 
   if (!results.multiHandLandmarks) return;
 
@@ -80,9 +74,7 @@ hands.onResults(results => {
     let index = landmarks[8];
 
     let distance = getDistance(thumb, index);
-
-    let rawSize = distance * 600;
-    let size = smoothSize(rawSize);
+    let size = distance * 800;
 
     let x = index.x * canvas.width;
     let y = index.y * canvas.height;
@@ -97,7 +89,7 @@ hands.onResults(results => {
   });
 });
 
-// Camera utils
+// Camera
 const camera = new Camera(video, {
   onFrame: async () => {
     await hands.send({ image: video });
